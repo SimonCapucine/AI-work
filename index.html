@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 智能错题本</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">错</div>
+      <div>
+        <div class="brand-name">AI 智能错题本</div>
+        <div class="brand-sub">按知识点沉淀每一道题</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="import"><span class="nav-dot c1"></span>导入中心</button>
+      <button class="nav-item" data-view="questions"><span class="nav-dot c2"></span>错题库 <span class="nav-count" id="nav-q-count">0</span></button>
+      <button class="nav-item" data-view="knowledge"><span class="nav-dot c3"></span>知识点地图</button>
+      <button class="nav-item" data-view="sources"><span class="nav-dot c4"></span>源输入库 <span class="nav-count" id="nav-s-count">0</span></button>
+      <button class="nav-item" data-view="stats"><span class="nav-dot c5"></span>复习与统计</button>
+      <button class="nav-item" data-view="settings"><span class="nav-dot c6"></span>接口与设置</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="side-note">源输入原文与附件保存在本机浏览器，可随时调取。</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="topbar-title" id="page-title">导入中心</div>
+        <div class="topbar-desc" id="page-desc">所有格式统一进入识别流程，题目自动拆分并归类</div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill" id="top-stat">0 道题 · 0 份源输入</span>
+        <button class="btn primary sm" id="btn-quick-add">＋ 手工添加题目</button>
+      </div>
+    </header>
+
+    <section class="view active" id="view-import">
+      <div class="hero card">
+        <div class="hero-left">
+          <h1>把任何题目材料，变成可复习的错题库</h1>
+          <p>Word / PDF / PPT 一律走 OCR 路径，不解析文档内部文本；图片走 OCR；文字与 Markdown 直接进入分题。识别结果可人工校对，源输入永久留底。</p>
+          <div class="route-row">
+            <span class="route-chip">PDF / PPT / Word → OCR</span>
+            <span class="route-chip">图片 → OCR</span>
+            <span class="route-chip">文字 / Markdown → 直接分题</span>
+          </div>
+        </div>
+        <div class="hero-right">
+          <button class="btn ghost" id="btn-sample">载入示例题目</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>上传文件</h2><span class="muted">可多选</span></div>
+          <div class="dropzone" id="dropzone">
+            <div class="drop-icon">↑</div>
+            <div class="drop-title">拖拽文件到此处，或点击选择</div>
+            <div class="drop-desc">支持 PDF、PPT、Word、图片、Markdown、TXT</div>
+            <input type="file" id="file-input" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg,.webp,.bmp,.md,.markdown,.txt" hidden>
+          </div>
+          <div class="rule-box">
+            <strong>处理规则</strong>
+            <ul>
+              <li>PDF：逐页渲染成图片后送入 OCR 接口</li>
+              <li>PPT / Word：经文档转换接口转成图片后送入 OCR 接口（需配置转换接口；未配置时可在源输入库手工粘贴识别结果）</li>
+              <li>图片：直接送入 OCR 接口</li>
+              <li>任何文档都不会被解析为内部文本</li>
+            </ul>
+          </div>
+          <h3 class="sub-head">本次导入</h3>
+          <div id="import-queue" class="queue"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>粘贴文字 / Markdown</h2><span class="muted">直接进入 AI 分题</span></div>
+          <label class="field-label">来源名称</label>
+          <input class="input" id="paste-title" placeholder="例如：二次函数专题练习">
+          <label class="field-label">内容（支持 $行内公式$ 与 $$独立公式$$）</label>
+          <textarea class="textarea tall" id="paste-text" placeholder="1. 已知 $f(x)=x^2-2x+3$，求最小值。&#10;A. 1  B. 2  C. 3  D. 4&#10;答案：B&#10;解析：$f(x)=(x-1)^2+2$。"></textarea>
+          <div class="form-actions">
+            <button class="btn primary" id="btn-paste-import">保存源输入并分题</button>
+            <span class="muted small">保存后可在源输入库随时调取原文</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-questions">
+      <div class="card filter-card">
+        <div class="filter-row">
+          <input class="input search" id="q-search" placeholder="搜索题干、解析、知识点…">
+          <select class="select" id="q-subject"><option value="">全部学科</option></select>
+          <select class="select" id="q-kp"><option value="">全部知识点</option></select>
+          <select class="select" id="q-diff"><option value="">全部难度</option><option>容易</option><option>中等</option><option>较难</option></select>
+          <select class="select" id="q-status"><option value="">全部状态</option><option value="todo">待复习</option><option value="mastered">已掌握</option></select>
+        </div>
+        <div class="filter-meta"><span id="q-count">共 0 道题</span><button class="link-btn" id="btn-clear-filter">清除筛选</button></div>
+      </div>
+      <div id="question-list" class="question-list"></div>
+    </section>
+
+    <section class="view" id="view-knowledge">
+      <div class="card">
+        <div class="card-head"><h2>知识点地图</h2><span class="muted">点击知识点可筛选对应错题</span></div>
+        <div id="knowledge-tree" class="knowledge-tree"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-sources">
+      <div class="card">
+        <div class="card-head"><h2>源输入库</h2><span class="muted">原始文件与识别文本留底，随时调取</span></div>
+        <div id="source-list" class="source-list"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-stats">
+      <div class="stat-grid" id="stat-cards"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>薄弱知识点</h2><span class="muted">按未掌握题数排序</span></div>
+          <div id="weak-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>复习队列</h2><span class="muted">优先复习未掌握题目</span></div>
+          <div id="review-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>OCR 接口</h2><span class="muted">可插拔</span></div>
+          <label class="field-label">识别引擎</label>
+          <select class="select" id="set-ocr-engine"></select>
+          <label class="field-label">自定义 HTTP OCR 地址</label>
+          <input class="input" id="set-ocr-url" placeholder="POST 文件，返回 { text: '...' }">
+          <label class="field-label">文档转图片接口地址</label>
+          <input class="input" id="set-doc-url" placeholder="POST PDF/PPT/Word，返回 { images: ['data:image/...'] }">
+          <p class="hint">未配置转换接口时，PDF 使用浏览器端渲染；PPT / Word 请先在源输入库中手工粘贴识别文本。所有文档均不解析内部文本。</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>AI 分题接口</h2><span class="muted">可插拔</span></div>
+          <label class="field-label">分题引擎</label>
+          <select class="select" id="set-ai-engine"></select>
+          <label class="field-label">自定义 HTTP 分题地址</label>
+          <input class="input" id="set-ai-url" placeholder="POST { text }，返回 { questions: [...] }">
+          <p class="hint">内置启发式引擎可离线跑通分题、答案/解析分离与知识点初判；接入自己的模型服务时选择自定义 HTTP 即可，无需改动界面。</p>
+          <div class="settings-actions">
+            <button class="btn primary" id="btn-save-settings">保存设置</button>
+            <button class="btn ghost" id="btn-export-json">导出 JSON</button>
+            <button class="btn ghost" id="btn-export-md">导出 Markdown</button>
+            <label class="btn ghost file-label">导入 JSON<input type="file" id="import-json" accept=".json" hidden></label>
+            <button class="btn danger ghost" id="btn-clear-all">清空全部数据</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script src="adapters.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
