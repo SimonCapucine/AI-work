@@ -90,7 +90,9 @@
 
   function loadSettings() {
     const defaults = {
-      ocrEngine: 'manual', ocrUrl: '', docUrl: '', aiEngine: 'heuristic', aiUrl: ''
+      ocrEngine: 'deepseek', ocrUrl: '', docUrl: '', aiEngine: 'deepseek', aiUrl: '',
+      deepseekKey: '', deepseekBase: 'https://api.deepseek.com',
+      ocrModel: 'deepseek-flash', aiModel: 'deepseek-chat'
     };
     try {
       return Object.assign(defaults, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
@@ -377,7 +379,7 @@
       return;
     }
     try {
-      const questions = await EAI.run(state.settings.aiEngine, text, { aiUrl: state.settings.aiUrl });
+      const questions = await EAI.run(state.settings.aiEngine, text, state.settings);
       if (!questions || !questions.length) {
         toast('没有识别到题目，请检查文本中的题号格式', 'err');
         return;
@@ -792,6 +794,10 @@ A. 1   B. 2   C. 3   D. 4
     $('#set-ocr-url').value = state.settings.ocrUrl || '';
     $('#set-doc-url').value = state.settings.docUrl || '';
     $('#set-ai-url').value = state.settings.aiUrl || '';
+    $('#set-deepseek-key').value = state.settings.deepseekKey || '';
+    $('#set-deepseek-base').value = state.settings.deepseekBase || 'https://api.deepseek.com';
+    $('#set-ocr-model').value = state.settings.ocrModel || 'deepseek-flash';
+    $('#set-ai-model').value = state.settings.aiModel || 'deepseek-chat';
   }
 
   function exportJson() {
@@ -961,6 +967,10 @@ A. 1   B. 2   C. 3   D. 4
       state.settings.ocrUrl = $('#set-ocr-url').value.trim();
       state.settings.docUrl = $('#set-doc-url').value.trim();
       state.settings.aiUrl = $('#set-ai-url').value.trim();
+      state.settings.deepseekKey = $('#set-deepseek-key').value.trim();
+      state.settings.deepseekBase = $('#set-deepseek-base').value.trim() || 'https://api.deepseek.com';
+      state.settings.ocrModel = $('#set-ocr-model').value.trim() || 'deepseek-flash';
+      state.settings.aiModel = $('#set-ai-model').value.trim() || 'deepseek-chat';
       saveSettings();
       toast('接口设置已保存到本机');
     };
