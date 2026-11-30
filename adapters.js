@@ -60,7 +60,86 @@
     return fetch(url).then(function (r) { return r.blob(); });
   }
 
-  const EOCR = createRegistry('manual');
+  // 把 Blob / File 转成 data URL，供 DeepSeek 视觉模型内联传图
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      const fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result)); };
+      fr.onerror = function () { reject(new Error('图片读取失败')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function deepseekConfig(opts) {
+    opts = opts || {};
+    const key = String(opts.deepseekKey || '').trim();
+    if (!key) throw new Error('请先在「接口与设置 → DeepSeek 账户」中填写你自己的 API Key');
+    const base = String(opts.deepseekBase || 'https://api.deepseek.com').trim().replace(/\/+$/, '');
+    return { key: key, base: base };
+  }
+
+  // 统一调用 DeepSeek Chat Completions（OpenAI 兼容），返回 message.content 字符串
+  async function callDeepSeek(opts, messages, extraBody) {
+    const cfg = deepseekConfig(opts);
+    const body = Object.assign({
+      model: 'deepseek-chat',
+      messages: messages,
+      stream: false
+    }, extraBody || {});
+    let res;
+    try {
+      res = await fetch(cfg.base + '/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + cfg.key
+        },
+        body: JSON.stringify(body)
+      });
+    } catch (e) {
+      throw new Error('无法连接 DeepSeek：' + (e.message || String(e)));
+    }
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const j = await res.json();
+        detail = (j.error && j.error.message) || '';
+      } catch (e) {}
+      throw new Error('DeepSeek API 返回 HTTP ' + res.status + (detail ? '：' + detail : ''));
+    }
+    const data = await res.json();
+    const choice = data.choices && data.choices[0];
+    const content = choice && choice.message && choice.message.content;
+    if (!content) throw new Error('DeepSeek API 未返回内容');
+    return content;
+  }
+
+  const EOCR = createRegistry('deepseek');
+
+  EOCR.register('deepseek', {
+    label: 'DeepSeek 视觉 OCR（deepseek-flash）',
+    async run(blob, opts) {
+      const dataUrl = await blobToDataUrl(blob);
+      const model = String((opts && opts.ocrModel) || 'deepseek-flash').trim() || 'deepseek-flash';
+      const system = [
+        '你是一个高精度的 OCR 引擎。请完整提取图片中的所有文字。',
+        '严格遵守：',
+        '1. 只输出识别出的文字，不要任何解释、标题、前后缀或 Markdown 代码块。',
+        '2. 保留原有的题号、行、段落与换行结构。',
+        '3. 数学公式用 $行内公式$ 或 $$独立公式$$ 表示，保留 LaTeX 符号（如 \\frac、\\le）。',
+        '4. 选择题选项按原行原样输出；答案与解析按原文保留。',
+        '5. 无法辨认的字用 □ 代替，不要凭猜测补全。'
+      ].join('\n');
+      const text = await callDeepSeek(opts, [
+        { role: 'system', content: system },
+        { role: 'user', content: [
+          { type: 'text', text: '请识别这张图片中的全部文字。' },
+          { type: 'image_url', image_url: { url: dataUrl, detail: 'high' } }
+        ]}
+      ], { model: model });
+      return { text: String(text).trim(), status: 'done', engine: 'deepseek' };
+    }
+  });
 
   EOCR.register('manual', {
     label: '手工录入 / 粘贴识别结果',
@@ -268,7 +347,38 @@
     };
   }
 
-  const EAI = createRegistry('heuristic');
+  const EAI = createRegistry('deepseek');
+
+  EAI.register('deepseek', {
+    label: 'DeepSeek AI 分题（deepseek-chat）',
+    async run(text, opts) {
+      const model = String((opts && opts.aiModel) || 'deepseek-chat').trim() || 'deepseek-chat';
+      const system = [
+        '你是一个中文题库结构化助手。把用户给出的文本拆成一道道题，输出严格的 JSON 对象。',
+        '根字段必须是 questions，值为数组。每道题对象包含以下字段：',
+        'stem（题干字符串）、options（选项数组，每项形如 {"key":"A","text":"选项内容"}）、',
+        'answer（答案字符串）、explanation（解析字符串）、',
+        'knowledgePoints（知识点数组，每项形如 "数学 > 函数 > 二次函数"）、',
+        'subject（学科）、chapter（章节）、qtype（选择题/填空题/计算题/证明题/主观题）、',
+        'difficulty（容易/中等/较难）、errorReason（错因）。',
+        '没有的字段用空字符串或空数组。只输出 JSON，不要任何解释文字或 Markdown 代码块。'
+      ].join('\n');
+      const content = await callDeepSeek(opts, [
+        { role: 'system', content: system },
+        { role: 'user', content: String(text || '').slice(0, 60000) }
+      ], { model: model, response_format: { type: 'json_object' } });
+      let data;
+      try {
+        data = JSON.parse(content);
+      } catch (e) {
+        const m = String(content).match(/\{[\s\S]*\}/);
+        if (!m) throw new Error('DeepSeek 返回的不是合法 JSON：' + String(content).slice(0, 200));
+        data = JSON.parse(m[0]);
+      }
+      const list = Array.isArray(data) ? data : (data.questions || []);
+      return list.map(normalizeQuestion);
+    }
+  });
 
   EAI.register('heuristic', {
     label: '内置启发式分题（离线可用）',
