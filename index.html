@@ -137,24 +137,43 @@
     </section>
 
     <section class="view" id="view-settings">
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-head"><h2>DeepSeek 账户</h2><span class="muted">每位使用者填写自己的 Key</span></div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label">API Key</label>
+            <input class="input" id="set-deepseek-key" type="password" placeholder="sk-..." autocomplete="off">
+            <p class="hint">Key 只保存在你自己的浏览器（localStorage），不会上传到任何服务器。请勿在公用电脑上保存；OCR 与分题共用这一把 Key。</p>
+          </div>
+          <div>
+            <label class="field-label">API 地址（Base URL）</label>
+            <input class="input" id="set-deepseek-base" placeholder="https://api.deepseek.com">
+            <p class="hint">默认官方地址即可。用兼容网关时改成对应地址，末尾不要带 /v1 或 /chat/completions。</p>
+          </div>
+        </div>
+      </div>
       <div class="grid-2">
         <div class="card">
           <div class="card-head"><h2>OCR 接口</h2><span class="muted">可插拔</span></div>
           <label class="field-label">识别引擎</label>
           <select class="select" id="set-ocr-engine"></select>
+          <label class="field-label">DeepSeek 视觉模型（用于 OCR）</label>
+          <input class="input" id="set-ocr-model" placeholder="deepseek-flash">
           <label class="field-label">自定义 HTTP OCR 地址</label>
           <input class="input" id="set-ocr-url" placeholder="POST 文件，返回 { text: '...' }">
           <label class="field-label">文档转图片接口地址</label>
           <input class="input" id="set-doc-url" placeholder="POST PDF/PPT/Word，返回 { images: ['data:image/...'] }">
-          <p class="hint">未配置转换接口时，PDF 使用浏览器端渲染；PPT / Word 请先在源输入库中手工粘贴识别文本。所有文档均不解析内部文本。</p>
+          <p class="hint">选择 DeepSeek 引擎时，图片与 PDF 渲染后的页面会送入视觉模型识别（准确度高于 Tesseract）。未配置转换接口时，PDF 使用浏览器端渲染；PPT / Word 请先在源输入库中手工粘贴识别文本。</p>
         </div>
         <div class="card">
           <div class="card-head"><h2>AI 分题接口</h2><span class="muted">可插拔</span></div>
           <label class="field-label">分题引擎</label>
           <select class="select" id="set-ai-engine"></select>
+          <label class="field-label">DeepSeek 分题模型</label>
+          <input class="input" id="set-ai-model" placeholder="deepseek-chat">
           <label class="field-label">自定义 HTTP 分题地址</label>
           <input class="input" id="set-ai-url" placeholder="POST { text }，返回 { questions: [...] }">
-          <p class="hint">内置启发式引擎可离线跑通分题、答案/解析分离与知识点初判；接入自己的模型服务时选择自定义 HTTP 即可，无需改动界面。</p>
+          <p class="hint">默认使用 DeepSeek 分题，需先在上方「DeepSeek 账户」填写你自己的 API Key；内置启发式引擎可离线跑通分题，无需 Key。</p>
           <div class="settings-actions">
             <button class="btn primary" id="btn-save-settings">保存设置</button>
             <button class="btn ghost" id="btn-export-json">导出 JSON</button>
